@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUCK쌤의 AI 질문 설계 스테이션</title>
+    <style>
+        :root { --primary: #4a90e2; --duck: #f39c12; --bg: #f5f7fa; --success: #4caf50; --error: #e74c3c; }
+        body { font-family: 'Pretendard', sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 10px; }
+        .container { width: 100%; max-width: 500px; background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: var(--primary); margin-top: 0; font-size: 1.4rem; }
+        
+        #display { font-size: 2.2rem; height: 70px; background: #f8f9fa; border: 2px solid #eee; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 15px; overflow-x: auto; font-weight: bold; }
+        .digit { position: relative; display: inline-block; padding: 0 1px; }
+        .dot::after { content: '·'; position: absolute; top: -1.1rem; left: 50%; transform: translateX(-50%); font-weight: bold; font-size: 1.8rem; color: #e74c3c; }
+
+        .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 20px; }
+        button { padding: 12px; font-size: 1rem; border: none; border-radius: 10px; cursor: pointer; background: white; border: 1px solid #ddd; }
+        .btn-dot { background: #fff3cd; font-weight: bold; }
+        .btn-clear { background: #f8d7da; }
+
+        .step-section { margin-top: 15px; border-top: 2px dashed #eee; padding-top: 15px; display: none; }
+        .label { font-weight: bold; color: var(--primary); display: block; margin-bottom: 8px; font-size: 0.9rem; }
+        
+        textarea { width: 100%; height: 90px; padding: 12px; border-radius: 8px; border: 1px solid #ccc; font-family: inherit; font-size: 0.9rem; resize: none; box-sizing: border-box; line-height: 1.4; }
+        
+        .hint-step { background: #fff8e1; padding: 15px; border-radius: 12px; margin-bottom: 10px; border-left: 5px solid var(--duck); display: none; animation: fadeIn 0.4s; }
+        .interactive-area { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .input-val { width: 85px; padding: 8px; border: 2px solid var(--primary); border-radius: 8px; font-size: 1rem; text-align: center; }
+        .feedback { font-size: 0.85rem; font-weight: bold; margin-top: 8px; display: none; width: 100%; }
+
+        .action-btn { width: 100%; padding: 15px; border: none; border-radius: 12px; color: white; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-blue { background: #5cacee; }
+        .btn-green { background: #4caf50; }
+        .btn-orange { background: var(--duck); }
+        .btn-next { background: #95a5a6; font-size: 0.85rem; padding: 10px; margin-top: 5px; }
+
+        .math-box { background: white; padding: 15px; border-radius: 8px; margin-top: 10px; border: 1px solid #ddd; font-family: 'Courier New', Courier, monospace; font-weight: bold; line-height: 1.8; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🦆 DUCK쌤의 AI 질문 설계 스테이션</h2>
+    <div id="display"></div> <div class="keypad">
+        <button onclick="addDigit('7')">7</button><button onclick="addDigit('8')">8</button><button onclick="addDigit('9')">9</button><button class="btn-clear" onclick="clearAll()">C</button>
+        <button onclick="addDigit('4')">4</button><button onclick="addDigit('5')">5</button><button onclick="addDigit('6')">6</button><button onclick="backspace()">←</button>
+        <button onclick="addDigit('1')">1</button><button onclick="addDigit('2')">2</button><button onclick="addDigit('3')">3</button><button class="btn-dot" onclick="toggleDot()">· (점)</button>
+        <button onclick="addDigit('0')">0</button><button onclick="addDigit('.')">.</button>
+    </div>
+
+    <button id="main-btn-1" class="action-btn btn-blue" onclick="showStep1()">1. 질문 프롬프트 만들기</button>
+    
+    <div id="section-1" class="step-section">
+        <span class="label">💡 AI에게 던질 질문을 자유롭게 수정해봐!</span>
+        <textarea id="prompt-input"></textarea>
+        <button class="action-btn btn-green" onclick="showStep2()">2. 질문 보내기 (Ask DUCK)</button>
+    </div>
+
+    <div id="section-2" class="step-section">
+        <div style="background: #e8f5e9; padding: 15px; border-radius: 10px; text-align: center;">
+            🦆 <b>"질문이 도착했다! 내 힌트가 필요하니?"</b>
+            <button class="action-btn btn-orange" onclick="showStep3()">3. DUCK쌤과 한 걸음씩 풀기</button>
+        </div>
+    </div>
+
+    <div id="section-3" class="step-section">
+        <span class="label">🧐 한 번에 하나씩 고민하며 열어봐!</span>
+        <div id="hint-1" class="hint-step"></div>
+        <div id="hint-2" class="hint-step">
+            <div id="hint-2-text"></div>
+            <div class="interactive-area"><input type="number" id="input-2" class="input-val"> <button onclick="checkStep2()">확인</button></div>
+            <div id="fb-2" class="feedback"></div>
+        </div>
+        <div id="hint-3" class="hint-step">
+            <div id="hint-3-text"></div>
+            <div class="interactive-area"><input type="number" id="input-3" class="input-val"> <button onclick="checkStep3()">확인</button></div>
+            <div id="fb-3" class="feedback"></div>
+        </div>
+        <div id="hint-4" class="hint-step">
+            <div id="hint-4-math"></div>
+            <div class="interactive-area">
+                <input type="number" id="input-4-L" class="input-val" style="width:75px"> x = <input type="number" id="input-4-R" class="input-val" style="width:75px">
+                <button onclick="checkStep4()">계산 확인</button>
+            </div>
+            <div id="fb-4" class="feedback"></div>
+        </div>
+        <div id="hint-5" class="hint-step">
+            <div id="hint-5-text"></div>
+            <div class="interactive-area">x = <span id="h5-numerator">?</span> / <input type="number" id="input-5-div" class="input-val"> <button onclick="checkStep5()">나누기 확인</button></div>
+            <div id="fb-5" class="feedback"></div>
+        </div>
+        <div id="hint-6" class="hint-step">
+            <div id="hint-6-text"></div>
+            <div id="gcd-area" class="interactive-area">
+                <input type="number" id="input-6-gcd" class="input-val" placeholder="나눌 수"> <button onclick="checkStep6()">약분 확인</button>
+            </div>
+            <div id="fb-6" class="feedback"></div>
+        </div>
+
+        <button id="next-btn" class="action-btn btn-next" onclick="nextHint()" style="display:none;">다음 단계 보기 →</button>
+    </div>
+</div>
+
+<script>
+    let digits = [];
+    let cur = 0, valM = 0, valN = 0, intM = 0, intN = 0, targetGCD = 1;
+
+    function render() {
+        const display = document.getElementById('display');
+        display.innerHTML = digits.map(d => `<span class="digit ${d.hasDot ? 'dot' : ''}">${d.char}</span>`).join('');
+    }
+    function addDigit(c) { if (digits.length < 12) { digits.push({ char: c, hasDot: false }); render(); hideAll(); } }
+    function toggleDot() { if (digits.length > 0 && digits[digits.length-1].char !== '.') { digits[digits.length-1].hasDot = !digits[digits.length-1].hasDot; render(); hideAll(); } }
+    function backspace() { digits.pop(); render(); hideAll(); }
+    function clearAll() { digits = []; render(); hideAll(); }
+    function hideAll() { document.querySelectorAll('.step-section, .hint-step, .feedback').forEach(s => s.style.display = 'none'); cur = 0; document.getElementById('next-btn').style.display='none'; }
+
+    function getLongForm() {
+        const dots = digits.map((d, i) => d.hasDot ? i : -1).filter(i => i !== -1);
+        const numStr = digits.map(d => d.char).join('');
+        if (dots.length === 0) return numStr;
+        const cycle = numStr.substring(dots[0], dots[dots.length-1] + 1);
+        return numStr + cycle + cycle + "...";
+    }
+
+    function showStep1() {
+        if (digits.length === 0) return;
+        const lf = getLongForm();
+        document.getElementById('prompt-input').value = `순환소수 ${lf}를 분수로 바꾸고 싶어. x = ${lf}이라고 할 때, 어떤 숫자를 양변에 곱해서 빼야 소수점 아래가 깔끔하게 사라질까? 그 원리를 초등학생도 알기 쉽게 설명해줘!`;
+        document.getElementById('section-1').style.display = 'block';
+    }
+    function showStep2() { document.getElementById('section-2').style.display = 'block'; }
+    function showStep3() {
+        const dots = digits.map((d, i) => d.hasDot ? i : -1).filter(i => i !== -1);
+        const dP = digits.findIndex(d => d.char === '.');
+        valM = Math.pow(10, dots[dots.length-1] - dP);
+        valN = Math.pow(10, dots[0] - 1 - dP);
+        const raw = parseFloat(digits.map(d=>d.char).join(''));
+        intM = Math.floor(valM * raw + 0.000001);
+        intN = Math.floor(valN * raw + 0.000001);
+
+        document.getElementById('hint-1').innerHTML = `<b>[1단계] 이름 정하기</b><br>x = ${getLongForm()}`;
+        document.getElementById('hint-2-text').innerHTML = `<b>[2단계] 첫 번째 식</b><br>순환마디 끝까지 밀기 위해 양변에 얼마를 곱할까?`;
+        document.getElementById('hint-3-text').innerHTML = `<b>[3단계] 두 번째 식</b><br>순환마디 직전까지 밀기 위해 양변에 얼마를 곱할까?`;
+        document.getElementById('hint-4-math').innerHTML = `<b>[4단계] 무한 꼬리 자르기</b><div class="math-box"> &nbsp;${valM.toLocaleString()}x = ${intM}.${getLongForm().split('.')[1]}<br>-)${valN.toLocaleString()}x = ${intN}.${getLongForm().split('.')[1]}<br>----------------------</div>`;
+
+        document.getElementById('section-3').style.display = 'block';
+        cur = 1; document.getElementById('hint-1').style.display = 'block'; document.getElementById('next-btn').style.display = 'block';
+    }
+
+    function checkStep2() {
+        const v = parseInt(document.getElementById('input-2').value);
+        const fb = document.getElementById('fb-2');
+        if (v === valM) { fb.innerText = "✅ 맞았어! 소수점이 이동했네."; fb.style.color="var(--success)"; fb.style.display="block"; document.getElementById('next-btn').style.display='block'; }
+        else { fb.innerText = "❌ 0의 개수를 다시 세어봐!"; fb.style.color="var(--error)"; fb.style.display="block"; }
+    }
+    function checkStep3() {
+        const v = parseInt(document.getElementById('input-3').value);
+        const fb = document.getElementById('fb-3');
+        if (v === valN) { fb.innerText = "✅ 정확해! 뺄 준비가 됐어."; fb.style.color="var(--success)"; fb.style.display="block"; document.getElementById('next-btn').style.display='block'; }
+        else { fb.innerText = "❌ 순환마디 시작 직전까지만 밀어야 해."; fb.style.color="var(--error)"; fb.style.display="block"; }
+    }
+    function checkStep4() {
+        const L = parseInt(document.getElementById('input-4-L').value), R = parseInt(document.getElementById('input-4-R').value);
+        const fb = document.getElementById('fb-4');
+        if (L === (valM-valN) && R === (intM-intN)) { 
+            fb.innerText = "✅ 대단해! 소수점이 사라지고 정수만 남았어."; fb.style.color="var(--success)"; fb.style.display="block";
+            document.getElementById('h5-numerator').innerText = R;
+            document.getElementById('hint-5-text').innerHTML = `<b>[5단계] 방정식 풀기</b><br>이제 <b>${L}x = ${R}</b>를 풀어보자.`;
+            document.getElementById('next-btn').style.display='block';
+        } else { fb.innerText = "❌ 뺄셈 결과를 다시 확인해봐!"; fb.style.color="var(--error)"; fb.style.display="block"; }
+    }
+    function checkStep5() {
+        const v = parseInt(document.getElementById('input-5-div').value), fb = document.getElementById('fb-5'), ans = valM - valN;
+        if (v === ans) { fb.innerText = "✅ 완벽해! 이제 분수가 완성되었어."; fb.style.color="var(--success)"; fb.style.display="block"; prepareStep6(); document.getElementById('next-btn').style.display='block'; }
+        else { fb.innerText = `❌ x의 계수인 ${ans}로 나눠야 해!`; fb.style.color="var(--error)"; fb.style.display="block"; }
+    }
+
+    function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+    function prepareStep6() {
+        const n = intM - intN, d = valM - valN;
+        targetGCD = gcd(n, d);
+        document.getElementById('hint-6-text').innerHTML = `<b>[6단계] 약분하기</b><br>현재 분수: <b>${n} / ${d}</b><br>이 분수를 약분할 수 있는 가장 큰 수는? (없으면 1)`;
+    }
+    function checkStep6() {
+        const v = parseInt(document.getElementById('input-6-gcd').value), fb = document.getElementById('fb-6'), n = intM - intN, d = valM - valN;
+        if (v === targetGCD) {
+            fb.innerHTML = v > 1 ? `✅ 맞았어! ${v}로 약분하면 진짜 신분증이 나와.<br><br><b style="font-size:1.3rem; color:var(--primary)">최종 결과: ${n/v} / ${d/v}</b> 🦆✨` : "✅ 이미 기약분수야! 완벽해! 🦆✨";
+            fb.style.color="var(--success)"; fb.style.display="block";
+            document.getElementById('next-btn').style.display = 'none'; // 마지막 단계 완료 시 버튼 숨김
+        } else { fb.innerText = "❌ 약분할 숫자가 틀렸거나 더 큰 수가 있어!"; fb.style.color="var(--error)"; fb.style.display="block"; }
+    }
+
+    function nextHint() {
+        cur++;
+        if (cur <= 6) { 
+            document.getElementById(`hint-${cur}`).style.display = 'block'; 
+            if ([2,3,4,5,6].includes(cur)) document.getElementById('next-btn').style.display = 'none';
+        }
+    }
+</script>
+</body>
+</html>
